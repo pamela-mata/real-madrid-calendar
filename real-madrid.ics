@@ -325,6 +325,21 @@ URL:https://www.laliga.com/partido/temporada-2026-2027-laliga-ea-sports-re
  al-madrid-ca-osasuna-16
 END:VEVENT
 BEGIN:VEVENT
+SUMMARY:👑 Real Ávila vs Real Madrid
+DTSTART;VALUE=DATE:20261216
+DTEND;VALUE=DATE:20261217
+DTSTAMP:20261204T215032Z
+UID:laliga-match-105257@real-madrid-calendar.github
+DESCRIPTION:Copa del Rey 2026/27\nDieciseisavos\n\nHorario pendiente de co
+ nfirmación por LaLiga.\nFecha provisional: LaLiga puede modificar el día
+  y la hora de este partido.\n\nFuente oficial: LaLiga\nhttps://www.laliga.
+ com/clubes/real-madrid/proximos-partidos
+LOCATION:Municipal Adolfo Suárez\, Madrid
+TRANSP:TRANSPARENT
+URL:https://www.laliga.com/partido/temporada-2026-2027-copa-del-rey-real-a
+ vila-real-madrid-5
+END:VEVENT
+BEGIN:VEVENT
 SUMMARY:⚽ RC Deportivo vs Real Madrid
 DTSTART;TZID=Europe/Madrid:20261220T210000
 DTEND;TZID=Europe/Madrid:20261220T230000
