@@ -67,9 +67,16 @@ se crea commit si el `.ics` cambió realmente, así que los días sin novedades 
 dejan rastro en el historial.
 
 Si la API de LaLiga no responde, cada petición se reintenta hasta 3 veces con
-espera creciente (el primero de inmediato, luego a los 10 s y a los 20 s). Solo
-si todos los intentos fallan la corrida termina en error, y en ese caso el
-`.ics` no se toca: el calendario se pone al día en la siguiente corrida.
+espera creciente (el primero de inmediato, luego a los 10 s y a los 20 s). Si
+aun así LaLiga no contesta (timeouts, errores de conexión o respuestas 429/5xx),
+el `.ics` se queda como estaba y la corrida termina **bien**, con un aviso
+amarillo "LaLiga no respondió" en el resumen de Actions. Así no llega el correo
+de fallo por una caída pasajera; el calendario se pone al día en la siguiente
+corrida.
+
+La corrida sí termina en error (y llega el correo) cuando el problema necesita
+revisión: la API rechaza la clave (401/403), devuelve algo que no es JSON, no
+devuelve partidos, o falla el propio script.
 
 ## Actualización manual
 
