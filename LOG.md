@@ -37,3 +37,19 @@ GitHub Actions.
   nuevas salga en verde.
 - **Por vigilar:** `ubuntu-latest` pasa a Ubuntu 26 desde el 2026-10-19. No se
   espera impacto, pero conviene revisar la primera corrida después de esa fecha.
+
+### 2026-12-19 — Conservar el calendario si LaLiga no responde
+
+- **Qué pasó:** la corrida del 2026-12-11 falló aunque ya había reintentos:
+  `apim.laliga.com` no respondió a ninguna de las tres competiciones y el
+  script terminó con código 1, lo que manda el correo de "All jobs have failed".
+  Las corridas del 12 al 18 salieron bien.
+- **Decidido (lo pidió Pamela, "Prepara el cambio"):** si todas las
+  competiciones fallan por caída de la API (timeout, conexión, 429/5xx tras los
+  reintentos) y ya existe el `.ics`, no se toca el archivo, se escribe un
+  `::warning::` en el log de Actions y el script sale con 0.
+- **Sigue fallando a propósito:** 401/403 u otro 4xx, respuesta no JSON, API sin
+  partidos, error del código, o caída sin `.ics` previo.
+- **Costo aceptado:** una caída larga de LaLiga ya no manda correo; solo se ve
+  como aviso amarillo en la pestaña Actions.
+

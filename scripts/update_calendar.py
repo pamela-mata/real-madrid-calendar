@@ -217,6 +217,26 @@ def build_session() -> requests.Session:
 SESSION = build_session()
 
 
+class LaLigaUnavailable(Exception):
+    """LaLiga no respondió (caída pasajera de su API), no un error del script."""
+
+
+def is_unavailable(exc: requests.RequestException) -> bool:
+    """True si el error indica que la API no respondió, no que algo cambió.
+
+    Cuentan como caída: timeouts, errores de conexión y respuestas 429/5xx que
+    siguieron fallando tras los reintentos. Un 401/403 (clave revocada), otro
+    4xx o una respuesta que no es JSON NO cuentan: esos sí necesitan revisión.
+    """
+    if isinstance(exc, (requests.Timeout, requests.ConnectionError,
+                        requests.exceptions.RetryError)):
+        return True
+    response = getattr(exc, "response", None)
+    if response is not None:
+        return response.status_code == 429 or response.status_code >= 500
+    return False
+
+
 def fetch_matches(subscription: str) -> list[dict[str, Any]]:
     """Devuelve los partidos del equipo en una competición. [] si no existe."""
     matches: list[dict[str, Any]] = []
@@ -263,16 +283,20 @@ def fetch_matches(subscription: str) -> list[dict[str, Any]]:
 def fetch_all_matches() -> list[dict[str, Any]]:
     matches: list[dict[str, Any]] = []
     errors: list[str] = []
+    all_unavailable = True
 
     for subscription in SUBSCRIPTION_SLUGS:
         try:
             matches.extend(fetch_matches(subscription))
         except requests.RequestException as exc:
             errors.append(f"{subscription}: {exc}")
+            all_unavailable = all_unavailable and is_unavailable(exc)
             print(f"  ! {subscription}: error de red ({exc})", file=sys.stderr)
 
     if not matches:
         detail = "; ".join(errors) if errors else "la API no devolvió partidos"
+        if errors and all_unavailable:
+            raise LaLigaUnavailable(detail)
         raise SystemExit(f"No se pudo obtener ningún partido de LaLiga ({detail})")
 
     return matches
@@ -503,7 +527,21 @@ def collect_events() -> tuple[list[Event], int]:
 
 
 def main() -> int:
-    events, api_matches = collect_events()
+    try:
+        events, api_matches = collect_events()
+    except LaLigaUnavailable as exc:
+        if not ICS_PATH.exists():
+            raise SystemExit(
+                f"LaLiga no respondió y no hay calendario previo que conservar ({exc})"
+            )
+        # Caída pasajera de LaLiga: se deja el .ics tal cual y la corrida
+        # termina bien, para no mandar el correo de "All jobs have failed".
+        # El aviso queda visible en el resumen de la corrida en Actions.
+        print(
+            "::warning title=LaLiga no respondió::"
+            f"Se conserva el calendario anterior sin cambios ({exc})"
+        )
+        return 0
 
     existing = load_existing_events()
     merged: dict[str, Event] = dict(existing)
