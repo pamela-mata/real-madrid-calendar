@@ -365,16 +365,14 @@ URL:https://www.laliga.com/partido/temporada-2026-2027-laliga-ea-sports-re
 END:VEVENT
 BEGIN:VEVENT
 SUMMARY:👑 CE Europa vs Real Madrid
-DTSTART;VALUE=DATE:20270106
-DTEND;VALUE=DATE:20270107
-DTSTAMP:20261218T184023Z
+DTSTART;TZID=Europe/Madrid:20270106T210000
+DTEND;TZID=Europe/Madrid:20270106T230000
+DTSTAMP:20261223T194819Z
 UID:laliga-match-105263@real-madrid-calendar.github
-DESCRIPTION:Copa del Rey 2026/27\nOctavos\n\nHorario pendiente de confirma
- ción por LaLiga.\nFecha provisional: LaLiga puede modificar el día y la 
- hora de este partido.\n\nFuente oficial: LaLiga\nhttps://www.laliga.com/cl
- ubes/real-madrid/proximos-partidos
+DESCRIPTION:Copa del Rey 2026/27\nOctavos\n\nFuente oficial: LaLiga\nhttps
+ ://www.laliga.com/clubes/real-madrid/proximos-partidos
 LOCATION:Camp Municipal de Futbol Nou Sardenya\, Barcelona
-TRANSP:TRANSPARENT
+TRANSP:OPAQUE
 URL:https://www.laliga.com/partido/temporada-2026-2027-copa-del-rey-ce-eur
  opa-real-madrid-6
 END:VEVENT
