@@ -29,6 +29,7 @@ Reglas de fusión (merge), no de regeneración:
 from __future__ import annotations
 
 import os
+import re
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -48,7 +49,12 @@ API_BASE = "https://apim.laliga.com/public-service/api/v1"
 
 # Clave de suscripción pública del portal laliga.com. No es un secreto: viaja en
 # el bundle JavaScript que sirve la propia web a cualquier visitante.
-API_KEY = os.environ.get("LALIGA_API_KEY", "c13c3a8e2f6b46da9c5c425cf61fab3e")
+#
+# LaLiga rota esta clave de vez en cuando (la anterior dejó de funcionar el
+# 22/12/2026 y la API empezó a devolver 401). Si la clave vuelve a ser
+# rechazada, el script la reextrae solo de la web pública — ver
+# `refresh_api_key()` — y esta constante queda solo como valor inicial.
+API_KEY = os.environ.get("LALIGA_API_KEY", "a6781bdf919c4264acafff29b78a8c37")
 
 TEAM_SLUG = "real-madrid"
 TEAM_NAME = "Real Madrid"
@@ -216,6 +222,78 @@ def build_session() -> requests.Session:
 
 SESSION = build_session()
 
+# --------------------------------------------------------------------------- #
+# Reextracción de la clave pública
+# --------------------------------------------------------------------------- #
+
+_KEY_REFRESHED = False
+
+# La clave viaja en el HTML público de laliga.com, dentro del runtimeConfig
+# que la propia web inyecta para su frontend: "backendSubscription":"<clave>".
+_KEY_PATTERN = re.compile(r'\\?"backendSubscription\\?"\s*:\s*\\?"([a-f0-9]{32})\\?"')
+
+
+def refresh_api_key() -> bool:
+    """Reextrae la clave pública desde laliga.com. True si cambió.
+
+    LaLiga rota la clave que su web entrega a los navegadores; cuando lo hace,
+    la que el script trae por defecto deja de valer y la API responde 401
+    "invalid subscription key" (pasó el 22/12/2026). En vez de tumbar la
+    corrida, se lee la clave vigente de la misma página pública que la sirve
+    y se reintenta con ella. Solo se intenta una vez por corrida.
+    """
+    global API_KEY, _KEY_REFRESHED
+    if _KEY_REFRESHED:
+        return False
+    _KEY_REFRESHED = True
+
+    try:
+        page = requests.get(
+            SOURCE_URL,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; real-madrid-calendar)"},
+            timeout=REQUEST_TIMEOUT,
+        )
+        page.raise_for_status()
+    except requests.RequestException as exc:
+        print(f"  ! No se pudo releer la clave pública de laliga.com ({exc})",
+              file=sys.stderr)
+        return False
+
+    found = _KEY_PATTERN.search(page.text)
+    if not found or found.group(1) == API_KEY:
+        return False
+
+    API_KEY = found.group(1)
+    print("  · Clave pública de LaLiga actualizada desde laliga.com")
+    return True
+
+
+def get_matches_page(subscription: str, limit: int, offset: int) -> requests.Response:
+    """Una página de partidos; ante un 401 reextrae la clave y reintenta una vez."""
+    def _request() -> requests.Response:
+        return SESSION.get(
+            f"{API_BASE}/matches",
+            params={
+                "subscriptionSlug": subscription,
+                "teamSlug": TEAM_SLUG,
+                "limit": limit,
+                "offset": offset,
+                "orderField": "date",
+                "orderType": "asc",
+            },
+            headers={
+                "Ocp-Apim-Subscription-Key": API_KEY,
+                "Accept": "application/json",
+                "Content-Language": "es",
+            },
+            timeout=REQUEST_TIMEOUT,
+        )
+
+    response = _request()
+    if response.status_code == 401 and refresh_api_key():
+        response = _request()
+    return response
+
 
 class LaLigaUnavailable(Exception):
     """LaLiga no respondió (caída pasajera de su API), no un error del script."""
@@ -244,23 +322,7 @@ def fetch_matches(subscription: str) -> list[dict[str, Any]]:
     limit = 100
 
     while True:
-        response = SESSION.get(
-            f"{API_BASE}/matches",
-            params={
-                "subscriptionSlug": subscription,
-                "teamSlug": TEAM_SLUG,
-                "limit": limit,
-                "offset": offset,
-                "orderField": "date",
-                "orderType": "asc",
-            },
-            headers={
-                "Ocp-Apim-Subscription-Key": API_KEY,
-                "Accept": "application/json",
-                "Content-Language": "es",
-            },
-            timeout=REQUEST_TIMEOUT,
-        )
+        response = get_matches_page(subscription, limit, offset)
 
         if response.status_code == 404:
             print(f"  · {subscription}: aún no publicada en la API, se omite")
